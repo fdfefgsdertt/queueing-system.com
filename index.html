@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>순번 대기 시스템</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700;900&family=Bebas+Neue&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --white: #ffffff;
+    --accent: #1a56db;
+    --text-dark: #111827;
+    --text-mid: #374151;
+    --text-muted: #9ca3af;
+    --border: #e5e7eb;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text-dark);
+    font-family: 'Noto Sans KR', sans-serif;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    user-select: none;
+  }
+
+  /* 헤더 */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 40px;
+    height: 58px;
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .header-title {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+
+  .header-time {
+    font-size: 1rem;
+    font-weight: 300;
+    color: var(--text-mid);
+    letter-spacing: 0.06em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .header-live {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.72rem;
+    color: var(--text-muted);
+  }
+
+  .dot-live {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: #22c55e;
+    box-shadow: 0 0 0 2px #dcfce7;
+    animation: livepulse 2s infinite;
+  }
+
+  @keyframes livepulse {
+    0%,100% { box-shadow: 0 0 0 2px #dcfce7; }
+    50%      { box-shadow: 0 0 0 5px #dcfce7; }
+  }
+
+  /* 메인 */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 숫자 */
+  .number-main {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(7rem, 22vw, 17rem);
+    line-height: 1;
+    letter-spacing: 0.03em;
+    color: #d1d5db;
+    transition: color 0.25s;
+  }
+
+  .number-main.calling {
+    color: var(--accent);
+    animation: num-pop 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  @keyframes num-pop {
+    from { transform: scale(0.88); opacity: 0.5; }
+    to   { transform: scale(1);    opacity: 1; }
+  }
+
+  /* 구분선 */
+  .divider {
+    width: 56px; height: 2px;
+    background: var(--border);
+    border-radius: 2px;
+    margin: 14px 0 18px;
+    transition: background 0.35s, width 0.35s;
+  }
+  .divider.calling { background: var(--accent); width: 96px; }
+
+  /* 메시지 */
+  .message {
+    font-size: clamp(0.9rem, 1.9vw, 1.3rem);
+    font-weight: 300;
+    color: var(--text-muted);
+    letter-spacing: 0.02em;
+    text-align: center;
+    transition: color 0.3s;
+    min-height: 1.8rem;
+  }
+  .message.calling { color: var(--text-mid); font-weight: 400; }
+  .message .hi     { font-weight: 700; color: var(--accent); }
+
+  /* 푸터 */
+  .footer {
+    height: 42px;
+    background: var(--white);
+    border-top: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 32px;
+    gap: 10px;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+  .footer-icon { font-size: 0.78rem; flex-shrink: 0; }
+  .marquee-outer { flex: 1; overflow: hidden; }
+  .marquee-inner {
+    white-space: nowrap;
+    display: inline-block;
+    animation: marquee 22s linear infinite;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+  @keyframes marquee {
+    from { transform: translateX(100vw); }
+    to   { transform: translateX(-100%); }
+  }
+
+  /* 플래시 */
+  .flash-overlay {
+    position: fixed; inset: 0;
+    background: rgba(26,86,219,0.07);
+    pointer-events: none;
+    z-index: 200; opacity: 0;
+  }
+  .flash-overlay.go { animation: flash 0.5s ease; }
+  @keyframes flash {
+    0%   { opacity:0; }
+    25%  { opacity:1; }
+    100% { opacity:0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="flash-overlay" id="flashOverlay"></div>
+
+<header class="header">
+  <div class="header-title">순번 대기 시스템</div>
+  <div class="header-time" id="clockEl">--:--:--</div>
+  <div class="header-live">
+    <div class="dot-live"></div>
+    <span>운영 중</span>
+  </div>
+</header>
+
+<main class="main">
+  <div class="number-main" id="numberEl">—</div>
+  <div class="divider"     id="dividerEl"></div>
+  <div class="message"     id="messageEl"></div>
+</main>
+
+<footer class="footer">
+  <span class="footer-icon">🔔</span>
+  <div class="marquee-outer">
+    <span class="marquee-inner">
+      번호가 호출되면 카운터로 오시기 바랍니다 &nbsp;&nbsp;|&nbsp;&nbsp;
+      주문 번호를 미리 확인해 주세요 &nbsp;&nbsp;|&nbsp;&nbsp;
+      잠시만 기다려 주십시오, 순서대로 안내해 드리겠습니다 &nbsp;&nbsp;|&nbsp;&nbsp;
+      감사합니다
+    </span>
+  </div>
+</footer>
+
+<script>
+let buf = '';
+
+const numberEl     = document.getElementById('numberEl');
+const dividerEl    = document.getElementById('dividerEl');
+const messageEl    = document.getElementById('messageEl');
+const clockEl      = document.getElementById('clockEl');
+const flashOverlay = document.getElementById('flashOverlay');
+
+// 시계
+(function tick() {
+  const n = new Date();
+  clockEl.textContent =
+    String(n.getHours()).padStart(2,'0') + ':' +
+    String(n.getMinutes()).padStart(2,'0') + ':' +
+    String(n.getSeconds()).padStart(2,'0');
+  setTimeout(tick, 1000);
+})();
+
+// 숫자 → 한자어
+function toKorean(n) {
+  if (n === 0) return '영';
+  const units = ['','일','이','삼','사','오','육','칠','팔','구'];
+  const th = Math.floor(n/1000)%10;
+  const h  = Math.floor(n/100)%10;
+  const d  = Math.floor(n/10)%10;
+  const u  = n%10;
+  let r = '';
+  if (th) r += (th===1 ? '천' : units[th]+'천');
+  if (h)  r += (h===1  ? '백' : units[h]+'백');
+  if (d)  r += (d===1  ? '십' : units[d]+'십');
+  if (u)  r += units[u];
+  return r;
+}
+
+// TTS
+function speak(numStr) {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const korean = toKorean(parseInt(numStr, 10));
+  const utter = new SpeechSynthesisUtterance(
+    `${korean}번 고객님, 주문하신 제품이 나왔습니다.`
+  );
+  utter.lang  = 'ko-KR';
+  utter.rate  = 0.90;
+  utter.pitch = 1.05;
+  function doSpeak() {
+    const voices = window.speechSynthesis.getVoices();
+    const vo = voices.find(v => v.lang==='ko-KR' && /female|yuna|여성/i.test(v.name))
+            || voices.find(v => v.lang==='ko-KR');
+    if (vo) utter.voice = vo;
+    window.speechSynthesis.speak(utter);
+  }
+  window.speechSynthesis.getVoices().length === 0
+    ? (window.speechSynthesis.onvoiceschanged = doSpeak)
+    : doSpeak();
+}
+
+// 호출
+function triggerCall(numStr) {
+  numberEl.className = 'number-main calling';
+  numberEl.textContent = numStr;
+  dividerEl.classList.add('calling');
+  messageEl.className = 'message calling';
+  messageEl.innerHTML = `<span class="hi">${numStr}번</span> 고객님, 주문하신 제품이 나왔습니다.`;
+  flashOverlay.classList.remove('go');
+  void flashOverlay.offsetWidth;
+  flashOverlay.classList.add('go');
+  speak(numStr);
+  buf = '';
+}
+
+// 키보드
+document.addEventListener('keydown', e => {
+  if (e.key >= '0' && e.key <= '9') {
+    if (buf.length < 5) buf += e.key;
+  } else if (e.key === 'Backspace') {
+    buf = buf.slice(0, -1);
+  } else if (e.key === 'Escape') {
+    buf = '';
+    numberEl.className = 'number-main';
+    numberEl.textContent = '—';
+    dividerEl.classList.remove('calling');
+    messageEl.className = 'message';
+    messageEl.textContent = '';
+  } else if (e.key === 'Enter' && buf.length > 0) {
+    triggerCall(buf);
+  }
+});
+</script>
+</body>
+</html>
